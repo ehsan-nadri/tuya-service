@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Linking your office SmartLife / Tuya account — full guide</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", "Noto Sans", "DejaVu Sans", Tahoma, sans-serif;
+    color: #1a1a2e; line-height: 1.55; font-size: 11pt; margin: 0;
+  }
+  h1 { font-size: 24pt; color: #4a3fcf; margin: 0 0 4px; }
+  h2 { font-size: 15pt; color: #4a3fcf; border-bottom: 2px solid #e6e4fb;
+       padding-bottom: 4px; margin: 26px 0 10px; page-break-after: avoid; }
+  h3 { font-size: 12pt; color: #2a2a4a; margin: 16px 0 6px; page-break-after: avoid; }
+  p { margin: 6px 0; }
+  code { background: #f1f0fb; padding: 1px 5px; border-radius: 4px;
+         font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 9.5pt; }
+  pre { background: #14142a; color: #e8e8ff; padding: 12px 14px; border-radius: 8px;
+        font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 9pt;
+        overflow-x: auto; line-height: 1.45; white-space: pre-wrap; }
+  .lead { color: #555; font-size: 11.5pt; margin-bottom: 4px; }
+  .fa { direction: rtl; font-family: Tahoma, "Noto Naskh Arabic", sans-serif; color:#444; }
+  .banner { background: #fff4e5; border: 1px solid #ffcf8f; border-radius: 8px;
+            padding: 10px 14px; margin: 14px 0; font-size: 10pt; }
+  .ok { background: #e8f9ee; border: 1px solid #9fe0b8; border-radius: 8px;
+        padding: 10px 14px; margin: 14px 0; font-size: 10pt; }
+  .danger { background: #fdeaea; border: 1px solid #f3a9a9; border-radius: 8px;
+            padding: 10px 14px; margin: 14px 0; font-size: 10pt; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 10pt; }
+  th, td { border: 1px solid #d9d7ee; padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: #efeefc; color: #2a2a4a; }
+  ol, ul { margin: 6px 0 6px 0; padding-left: 22px; }
+  ol li, ul li { margin: 5px 0; }
+  .step { background:#f7f6ff; border-left:4px solid #6c63ff; padding:8px 12px; border-radius:0 8px 8px 0; margin:10px 0; }
+  .step b { color:#4a3fcf; }
+  .pill { display:inline-block; background:#6c63ff; color:#fff; border-radius:12px;
+          padding:1px 9px; font-size:8.5pt; vertical-align:middle; }
+  .muted { color:#777; font-size:9.5pt; }
+  .cover { text-align:center; padding: 60px 0 30px; }
+  .cover h1 { font-size: 30pt; }
+  .cover .sub { color:#666; font-size: 13pt; margin-top: 8px; }
+  .toc a { color:#4a3fcf; text-decoration:none; }
+  .pagebreak { page-break-before: always; }
+  .diagram { background:#14142a; color:#cfd0ff; border-radius:10px; padding:16px;
+             font-family:"DejaVu Sans Mono", monospace; font-size:8.5pt; white-space:pre; line-height:1.35; }
+  .check { list-style:none; padding-left:0; }
+  .check li::before { content:"☐ "; color:#6c63ff; font-weight:bold; }
+  footer { margin-top:30px; border-top:1px solid #e6e4fb; padding-top:8px; color:#999; font-size:8.5pt; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div style="font-size:46pt">🏠🔗</div>
+  <h1>Linking your office SmartLife / Tuya account</h1>
+  <div class="sub">to a Tuya developer (Cloud) project — so your local voice-control can see every device</div>
+  <p class="fa" style="margin-top:18px; font-size:12pt">راهنمای کامل اتصال حساب آفیس به پروژه‌ی توسعه‌دهنده‌ی Tuya و کشیدن شناسه و کلید دستگاه‌ها</p>
+  <p class="muted" style="margin-top:26px">Prepared for the <code>~/tuya-service</code> project · 2026-05-29</p>
+  <div class="danger" style="text-align:left; max-width:90%; margin:30px auto 0">
+    <b>Confidential.</b> This document contains your Tuya API keys. Don't share it publicly.
+    If it ever leaks, rotate the keys (see §7).
+  </div>
+</div>
+
+<div class="pagebreak"></div>
+
+<h2>The big picture (read this first)</h2>
+<p class="lead">You touch the Tuya <b>cloud</b> exactly once — to pull the device list and the secret <b>local keys</b>. After that, everything runs <b>locally</b> on the Raspberry Pi with no cloud and no monthly cost.</p>
+
+<div class="diagram">
+  STEP 1 (office, on your phone)        STEP 2 (cloud, in a browser)         STEP 3 (home / Pi)
+ ┌────────────────────────────┐      ┌────────────────────────────┐      ┌──────────────────────────┐
+ │ Office SmartLife / Tuya app │      │ iot.tuya.com  Cloud project │      │  python3 refresh_devices │
+ │ (the account that already   │ ───► │  "Link App Account" → scan  │ ───► │  pulls id + local_key for │
+ │  controls the office lights)│ QR   │  → all office devices show  │ API  │  every device → devices.json│
+ └────────────────────────────┘      └────────────────────────────┘      └──────────────────────────┘
+                                                                                      │
+                                                                                      ▼
+                                                                       Local LAN control + Farsi voice
+                                                                       (no cloud needed after this)
+</div>
+
+<div class="ok"><b>What you’ll do:</b> (1) at the office, link the office app account to your Tuya cloud project by scanning a QR; (2) make sure the right API trials are active; (3) at home, run one command to pull all device IDs + keys into the project. Then voice/Telegram control works.</div>
+
+<h2>Quick answer to your question</h2>
+<p><b>“Do I link the account first at the office, then come home and continue?”</b> — Yes, that order works. But note the split:</p>
+<ul>
+  <li><b>Linking the account + pulling device IDs/keys</b> can be done from <i>anywhere</i> with internet (office or home). You only need the office SmartLife account logged into a phone to scan the QR.</li>
+  <li><b>Actual local control</b> (turning lights on/off) only works when the Pi is on the <b>same Wi-Fi as the devices</b> — i.e. in the office.</li>
+</ul>
+<p>So: link + refresh anywhere → carry the Pi to the office → control. Doing the linking at the office is perfectly fine and convenient.</p>
+
+<h2>1 · What you need before you start</h2>
+<table>
+  <tr><th>Item</th><th>Detail</th></tr>
+  <tr><td>The <b>office</b> SmartLife / Tuya app account</td><td>The login (phone/email + password) that already controls the office switches. You must be able to log into it in the app to scan the QR.</td></tr>
+  <tr><td>A phone with <b>Tuya Smart</b> or <b>SmartLife</b> app</td><td>Either app works. Log it in with the <i>office</i> account.</td></tr>
+  <tr><td>A Tuya developer account</td><td>You already have one (keys below). You can reuse it — see §6 Options.</td></tr>
+  <tr><td>Your keys <span class="muted">(new account, 2026-05-29)</span></td><td><span class="pill">Access ID</span> <code>9at74xefjra7qe8rwspm</code> · Project Code <code>p17800529357895fsqsu</code> · region <code>sg</code> (Singapore). Secret is in <code>~/tuya-service/.env</code>. <b>Auth tested OK, APIs active.</b></td></tr>
+</table>
+
+<div class="ok"><b>Good news:</b> the old account’s “subscription expired” problem is gone — this fresh account has active API trials (verified). Just link the showroom account (§2) and pull the devices (§4).</div>
+
+<h2>2 · Link the office account (the main step)</h2>
+
+<div class="step"><b>2.1</b> Go to <code>iot.tuya.com</code> → log in → open <b>Cloud → Development</b>. Open your existing project (or create one — §6).</div>
+<div class="step"><b>2.2</b> Inside the project, open the <b>Devices</b> tab, then the <b>Link App Account</b> sub-tab.</div>
+<div class="step"><b>2.3</b> Click <b>Add App Account</b>. A <b>QR code</b> appears on screen.</div>
+<div class="step"><b>2.4</b> On the phone, open the app logged in with the <b>office account</b>:
+  <ul>
+    <li>Tap <b>Me</b> (bottom-right).</li>
+    <li>Tap the <b>scan / ⊕ icon</b> at the very top (top-right corner).</li>
+    <li>Scan the QR on the computer screen.</li>
+  </ul>
+</div>
+<div class="step"><b>2.5</b> Confirm on the phone. The account is now linked. Within a few seconds, all the office devices appear under <b>Devices → All Devices</b> in the console.</div>
+
+<div class="banner"><b>Data-center match matters.</b> The project’s <b>Data Center</b> must be the same region the office account was created in, or <b>no devices will show</b>. Your working setup uses <b>Singapore (<code>sg</code>)</b>. Check the app: <b>Me → Settings → Account and Security → Region</b>. If the office account’s region isn’t Singapore, create/use a project in that matching data center (§6).</div>
+
+<h2>3 · Turn on the right API trials (fixes the “expired” error)</h2>
+<p>In the project, open <b>Service API</b> (or <b>Cloud → Cloud Services</b>) and make sure these are subscribed (the free <b>Trial Edition</b> is enough) and authorized to your project:</p>
+<table>
+  <tr><th>API / Service</th><th>Why</th></tr>
+  <tr><td><b>IoT Core</b></td><td>Read devices, send commands, get device details.</td></tr>
+  <tr><td><b>Authorization</b> / Token Management</td><td>Lets the API log in (needed by tinytuya).</td></tr>
+  <tr><td><b>Smart Home Basic Service</b></td><td>Lists devices under a linked app account.</td></tr>
+  <tr><td><b>Device Status Notification</b> <span class="muted">(optional)</span></td><td>Live on/off status if you want it later.</td></tr>
+</table>
+<div class="step"><b>To renew an expired trial:</b> Service API → find the service marked <i>expired</i> → click <b>Renew/Extend Trial</b> (Free). Trials are ~1 month and can be extended again for free. For your use (a few devices, local control) the free trial is all you ever need.</div>
+
+<h2>4 · Pull the devices into the project (at home is fine)</h2>
+<p>Once the account is linked and trials are active, on the machine/Pi:</p>
+<pre>cd ~/tuya-service
+python3 scripts/refresh_devices.py        # reads keys from .env, writes devices.json</pre>
+<p>This pulls every device’s <code>id</code>, <code>name</code> and <code>local_key</code> from the cloud, tries to find each device’s LAN IP, and writes <code>devices.json</code>. Then set the Persian names you want to speak:</p>
+<pre>nano devices.json     # edit each "fa_name": e.g. "fa_name": "چراغ اتاق"</pre>
+<p class="muted">Your <code>fa_name</code> labels survive future refreshes. If a device shows no IP, that’s only because you’re not yet on its Wi-Fi — it fills in automatically when the Pi is in the office (or run <code>/scan</code> there).</p>
+
+<div class="ok"><b>Alternative one-shot tool:</b> if you’d rather, <code>python3 -m tinytuya wizard</code> walks the whole thing interactively (asks for Access ID/Secret, links, and dumps everything). Our <code>refresh_devices.py</code> does the same but writes straight into this project’s format.</div>
+
+<h2>5 · Costs <span class="muted">— short version: $0 for your case</span></h2>
+<table>
+  <tr><th>Thing</th><th>Cost</th><th>Notes</th></tr>
+  <tr><td>Register on iot.tuya.com</td><td><b>Free</b></td><td>No card required.</td></tr>
+  <tr><td>Create a Cloud project</td><td><b>Free</b></td><td>You can have several.</td></tr>
+  <tr><td>API Trial Edition (IoT Core, etc.)</td><td><b>Free</b></td><td>~1 month, then renew.</td></tr>
+  <tr><td>Renewing / extending the trial</td><td><b>Free</b></td><td>Click “Extend”. Enough for hobby/office use.</td></tr>
+  <tr><td><b>Local control</b> at runtime (this project)</td><td><b>Free, forever</b></td><td>No cloud call after keys are pulled — nothing to expire.</td></tr>
+  <tr><td>Paid “resource packs” / commercial plan</td><td>Paid <span class="muted">(only if you scale commercially)</span></td><td>Not needed for controlling your own devices.</td></tr>
+</table>
+<div class="ok"><b>Bottom line:</b> because we control devices <b>locally</b>, the cloud is only used to fetch keys once. Even if the trial expires again later, your lights keep working. Total ongoing cost = <b>0</b>.</div>
+
+<h2>6 · Your options (which developer account / project)</h2>
+<table>
+  <tr><th>Option</th><th>Do this if…</th><th>Pros / Cons</th></tr>
+  <tr><td><b>A. Use your new project</b> (keys <code>9at7…</code>, region sg) <span class="muted">— current choice</span></td><td>The showroom account is in the <b>Singapore</b> data center (same as before).</td><td>+ Already wired into <code>.env</code>, fresh active trial. − Confirm the showroom region is Singapore.</td></tr>
+  <tr><td><b>B. New project, same account</b></td><td>You want a clean project, or the office account is in a <b>different data center</b>.</td><td>+ Fresh trial clock, correct region. − New Access ID/Secret to paste into <code>.env</code>.</td></tr>
+  <tr><td><b>C. New developer account</b></td><td>The office should own its own developer account (handover / company policy).</td><td>+ Cleanly separated from your personal account. − Start from scratch.</td></tr>
+</table>
+<p><b>Recommended:</b> Option A if the office account is Singapore-region (just renew the trial). Otherwise Option B in the matching data center.</p>
+
+<h2>7 · Security &amp; housekeeping</h2>
+<ul>
+  <li>The device <code>local_key</code> and your API secret are sensitive. <code>.env</code> and <code>devices.json</code> are git-ignored in the project.</li>
+  <li>To rotate keys: iot.tuya.com → project → <b>Overview</b> → reset Access Secret, then update <code>~/tuya-service/.env</code> and re-run the refresh.</li>
+  <li>If you ever <b>unlink</b> the office account in the console, local control still keeps working with the keys you already pulled (until a device is re-paired, which changes its key).</li>
+</ul>
+
+<h2>8 · Troubleshooting</h2>
+<table>
+  <tr><th>Symptom</th><th>Fix</th></tr>
+  <tr><td>“subscription… expired / No permissions”</td><td>Renew the API trial (§3).</td></tr>
+  <tr><td>Linked the account but <b>0 devices</b> show</td><td>Wrong data center — the project’s region does not match the app account’s region. Use a project in the matching data center (§2 banner, §6-B).</td></tr>
+  <tr><td>Devices show in cloud but <code>refresh</code> finds no IP</td><td>You’re not on the devices’ Wi-Fi yet. Normal until the Pi is in the office; run <code>/scan</code> there or set <code>ip</code> manually.</td></tr>
+  <tr><td>A new device won’t respond locally</td><td>Set its <code>version</code> in <code>devices.json</code> to <code>"3.4"</code> or <code>"3.5"</code>.</td></tr>
+  <tr><td>Voice mic doesn’t start on phone</td><td>Browser needs https or localhost — use a tunnel (Tailscale) or the buttons / Telegram for now.</td></tr>
+</table>
+
+<h2>9 · Checklist</h2>
+<ul class="check">
+  <li>Log the office account into Tuya Smart / SmartLife on a phone</li>
+  <li>iot.tuya.com → project → Devices → Link App Account → Add App Account (QR)</li>
+  <li>Scan the QR from the app (Me → scan icon)</li>
+  <li>Confirm office devices appear under All Devices</li>
+  <li>Service API → renew/enable IoT Core + Authorization + Smart Home Basic (free trial)</li>
+  <li>Check data center = office account’s region (Singapore for the current setup)</li>
+  <li>At home: <code>python3 scripts/refresh_devices.py</code> → devices.json filled</li>
+  <li>Edit <code>fa_name</code> fields to the Persian words you’ll say</li>
+  <li>Carry the Pi to the office, on the same Wi-Fi → <code>./run.sh both</code></li>
+</ul>
+
+<footer>
+  ~/tuya-service · local-LAN Tuya voice control · companion to README.md — see it for running the Pi, the Telegram bot, and systemd auto-start.
+</footer>
+
+</body>
+</html>

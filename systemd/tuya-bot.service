@@ -1,0 +1,17 @@
+[Unit]
+Description=Tuya voice-control Telegram bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# EDIT these paths for the Pi (user + where you cloned the project):
+User=pi
+WorkingDirectory=/home/pi/tuya-service
+EnvironmentFile=/home/pi/tuya-service/.env
+ExecStart=/usr/bin/python3 -m bot.telegram
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

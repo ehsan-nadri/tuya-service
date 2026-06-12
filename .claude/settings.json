@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__plugin_telegram_telegram",
+      "Read",
+      "Glob",
+      "Grep",
+      "Bash"
+    ],
+    "deny": [
+      "Bash(rm:*)",
+      "Bash(sudo:*)",
+      "Bash(shutdown:*)",
+      "Bash(reboot:*)",
+      "Bash(mkfs:*)",
+      "Bash(dd:*)",
+      "Bash(git push:*)",
+      "Read(/home/ehsan/.ssh/**)",
+      "Edit(/home/ehsan/.ssh/**)"
+    ]
+  }
+}

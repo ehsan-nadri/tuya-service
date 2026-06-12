@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Home Control</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      background: #0f0f1a;
+      color: #fff;
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 10px;
+      background: linear-gradient(135deg, #6c63ff, #48cae4);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .subtitle { color: #888; margin-bottom: 30px; font-size: 0.9rem; }
+    .device-block { width: 100%; max-width: 500px; margin-bottom: 30px; }
+    .device-title { color: #48cae4; font-size: 1.1rem; margin-bottom: 14px; font-weight: 600; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+      width: 100%;
+    }
+    .card {
+      background: #1a1a2e;
+      border-radius: 20px;
+      padding: 25px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 15px;
+      border: 1px solid #2a2a4a;
+      transition: all 0.3s ease;
+    }
+    .card.on {
+      border-color: #6c63ff;
+      box-shadow: 0 0 20px rgba(108, 99, 255, 0.2);
+    }
+    .icon { font-size: 2.5rem; transition: all 0.3s; }
+    .card.on .icon { filter: drop-shadow(0 0 8px #6c63ff); }
+    .switch-name { font-size: 1rem; font-weight: 600; color: #ccc; text-align: center; }
+    .card.on .switch-name { color: #fff; }
+    .status { font-size: 0.75rem; color: #555; }
+    .card.on .status { color: #6c63ff; }
+    .toggle {
+      width: 60px; height: 30px;
+      background: #2a2a4a;
+      border-radius: 15px;
+      position: relative;
+      cursor: pointer;
+      border: none;
+      transition: background 0.3s;
+      outline: none;
+    }
+    .toggle::after {
+      content: '';
+      position: absolute;
+      width: 24px; height: 24px;
+      background: #555;
+      border-radius: 50%;
+      top: 3px; left: 3px;
+      transition: all 0.3s;
+    }
+    .card.on .toggle { background: #6c63ff; }
+    .card.on .toggle::after { left: 33px; background: #fff; }
+    .loading { opacity: 0.5; pointer-events: none; }
+    .toast {
+      position: fixed;
+      bottom: 30px; left: 50%;
+      transform: translateX(-50%);
+      background: #1a1a2e;
+      border: 1px solid #6c63ff;
+      color: #fff;
+      padding: 12px 25px;
+      border-radius: 25px;
+      font-size: 0.9rem;
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; }
+    .voice-section {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 15px;
+      width: 100%;
+      max-width: 500px;
+    }
+    .mic-btn {
+      width: 80px; height: 80px;
+      border-radius: 50%;
+      background: #1a1a2e;
+      border: 2px solid #6c63ff;
+      color: #6c63ff;
+      font-size: 2rem;
+      cursor: pointer;
+      transition: all 0.3s;
+      outline: none;
+    }
+    .mic-btn:hover { background: #6c63ff; color: #fff; box-shadow: 0 0 25px rgba(108,99,255,0.5); }
+    .mic-btn.listening {
+      background: #6c63ff; color: #fff;
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 20px rgba(108,99,255,0.5); }
+      50% { box-shadow: 0 0 40px rgba(108,99,255,0.9); }
+      100% { box-shadow: 0 0 20px rgba(108,99,255,0.5); }
+    }
+    .voice-status { color: #888; font-size: 0.9rem; min-height: 24px; text-align: center; }
+    .voice-status.active { color: #6c63ff; }
+    .voice-hint { color: #444; font-size: 0.8rem; text-align: center; line-height: 1.8; }
+    .empty { color: #666; text-align: center; margin: 40px 0; line-height: 1.9; }
+  </style>
+</head>
+<body>
+  <h1>🏠 خانه هوشمند</h1>
+  <p class="subtitle">کنترل محلی سوئیچ‌ها</p>
+
+  <div id="devicesContainer"></div>
+
+  <div class="voice-section">
+    <button class="mic-btn" id="micBtn" onclick="toggleVoice()">🎤</button>
+    <div class="voice-status" id="voiceStatus">برای دستور صوتی کلیک کنید</div>
+    <div class="voice-hint">
+      مثال: "سوئیچ یک روشن" • "سوئیچ دو خاموش"<br>
+      یا نام دستگاه: "تست همه روشن" • "تست همه خاموش"
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // Devices come from the server (/devices), generated from your Tuya account.
+    let devices = [];
+    // Local UI state: `${deviceId}:${number}` -> bool
+    const stateMap = {};
+
+    const numberMap = {
+      'یک': 1, 'اول': 1, '۱': 1, '1': 1,
+      'دو': 2, 'دوم': 2, '۲': 2, '2': 2,
+      'سه': 3, 'سوم': 3, '۳': 3, '3': 3,
+      'چهار': 4, 'چهارم': 4, '۴': 4, '4': 4,
+      'پنج': 5, '۵': 5, '5': 5,
+      'شش': 6, '۶': 6, '6': 6,
+    };
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    function key(deviceId, number) { return `${deviceId}:${number}`; }
+
+    async function loadDevices() {
+      try {
+        const res = await fetch('/devices');
+        const data = await res.json();
+        devices = data.devices || [];
+      } catch (e) {
+        devices = [];
+      }
+      render();
+    }
+
+    function render() {
+      const container = document.getElementById('devicesContainer');
+      if (!devices.length) {
+        container.innerHTML = `<div class="empty">دستگاهی پیدا نشد.<br>
+          روی رزبری‌پای این را اجرا کنید:<br><code>python3 scripts/refresh_devices.py</code></div>`;
+        return;
+      }
+      container.innerHTML = devices.map(dev => `
+        <div class="device-block">
+          <div class="device-title">${dev.fa_name || dev.name}</div>
+          <div class="grid">
+            ${dev.switches.map(sw => {
+              const on = !!stateMap[key(dev.id, sw.number)];
+              return `
+              <div class="card ${on ? 'on' : ''}" id="card-${dev.id}-${sw.number}">
+                <div class="icon">💡</div>
+                <div class="switch-name">${sw.fa_name}</div>
+                <div class="status">${on ? 'روشن' : 'خاموش'}</div>
+                <button class="toggle" onclick="toggleSwitch('${dev.id}', ${sw.number})"></button>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function controlSwitch(deviceId, number, action) {
+      const card = document.getElementById(`card-${deviceId}-${number}`);
+      if (card) card.classList.add('loading');
+      try {
+        const res = await fetch('/control', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deviceId, switches: [{ number, action }] })
+        });
+        const data = await res.json();
+        if (data.success) {
+          stateMap[key(deviceId, number)] = action === 'on';
+          showToast(`سوئیچ ${number} ${action === 'on' ? 'روشن' : 'خاموش'} شد`);
+        } else {
+          const msg = (data.results && data.results[0] && data.results[0].msg) || 'مشکلی پیش آمد';
+          showToast(`خطا: ${msg}`);
+        }
+      } catch (err) {
+        showToast('خطا در اتصال');
+      }
+      if (card) card.classList.remove('loading');
+      render();
+    }
+
+    async function toggleSwitch(deviceId, number) {
+      const on = !!stateMap[key(deviceId, number)];
+      await controlSwitch(deviceId, number, on ? 'off' : 'on');
+    }
+
+    function pickDevice(text) {
+      // match by Persian/English name; if only one device, default to it
+      for (const d of devices) {
+        if ((d.fa_name && text.includes(d.fa_name)) || (d.name && text.includes(d.name))) return d;
+      }
+      return devices.length === 1 ? devices[0] : null;
+    }
+
+    function parseVoiceCommand(text) {
+      document.getElementById('voiceStatus').textContent = `شنیدم: "${text}"`;
+      const wantOn = text.includes('روشن');
+      const wantOff = text.includes('خاموش');
+      if (!wantOn && !wantOff) { showToast('دستور روشن یا خاموش را نفهمیدم'); return; }
+      const action = wantOn ? 'on' : 'off';
+
+      const dev = pickDevice(text);
+      if (!dev) { showToast('کدام دستگاه؟ نام دستگاه را بگویید'); return; }
+
+      if (text.includes('همه') || text.includes('هم ')) {
+        dev.switches.forEach(sw => controlSwitch(dev.id, sw.number, action));
+        showToast(`همه سوئیچ‌های ${dev.fa_name || dev.name} ${wantOn ? 'روشن' : 'خاموش'} شدند`);
+        return;
+      }
+
+      // match a switch by its fa_name, else by number word
+      let number = null;
+      for (const sw of dev.switches) {
+        if (sw.fa_name && text.includes(sw.fa_name)) { number = sw.number; break; }
+      }
+      if (number === null) {
+        for (const [word, num] of Object.entries(numberMap)) {
+          if (text.includes(word) && dev.switches.some(s => s.number === num)) { number = num; break; }
+        }
+      }
+      if (number === null) { showToast('کدام سوئیچ؟'); return; }
+      controlSwitch(dev.id, number, action);
+    }
+
+    let recognition = null;
+    let isListening = false;
+
+    function toggleVoice() {
+      if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+        showToast('از Chrome استفاده کنید');
+        return;
+      }
+      if (isListening) { recognition.stop(); return; }
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognition = new SpeechRecognition();
+      recognition.lang = 'fa-IR';
+      recognition.continuous = false;
+      recognition.interimResults = false;
+
+      const micBtn = document.getElementById('micBtn');
+      const voiceStatus = document.getElementById('voiceStatus');
+
+      recognition.onstart = () => {
+        isListening = true;
+        micBtn.classList.add('listening');
+        voiceStatus.textContent = '🎤 گوش می‌دهم...';
+        voiceStatus.classList.add('active');
+      };
+      recognition.onresult = (e) => parseVoiceCommand(e.results[0][0].transcript);
+      recognition.onerror = (e) => showToast('خطا: ' + e.error);
+      recognition.onend = () => {
+        isListening = false;
+        micBtn.classList.remove('listening');
+        voiceStatus.textContent = 'برای دستور صوتی کلیک کنید';
+        voiceStatus.classList.remove('active');
+      };
+      recognition.start();
+    }
+
+    loadDevices();
+  </script>
+</body>
+</html>

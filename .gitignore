@@ -1,0 +1,9 @@
+.env
+devices.json
+__pycache__/
+*.pyc
+.venv/
+venv/
+snapshot.json
+tinytuya.json
+docs/tuya-linking-guide.pdf
